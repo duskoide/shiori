@@ -500,3 +500,82 @@ func TestEditedDocumentRoundTrips(t *testing.T) {
 		t.Fatal("edited document does not round trip", err)
 	}
 }
+
+func TestCanResize(t *testing.T) {
+	lone := tabOf(blk("a", 1))
+	if h, v := lone.CanResize("a"); h || v {
+		t.Fatalf("lone pane: got (%v, %v), want (false, false)", h, v)
+	}
+
+	horiz := tabOf(row("", 1, blk("a", 0.5), blk("b", 0.5)))
+	if h, v := horiz.CanResize("a"); !h || v {
+		t.Fatalf("row only: got (%v, %v), want (true, false)", h, v)
+	}
+
+	vert := tabOf(col("", 1, blk("a", 0.5), blk("b", 0.5)))
+	if h, v := vert.CanResize("a"); h || !v {
+		t.Fatalf("column only: got (%v, %v), want (false, true)", h, v)
+	}
+
+	nested := tabOf(row("", 1, col("c", 0.5, blk("a", 0.5), blk("b", 0.5)), blk("d", 0.5)))
+	if h, v := nested.CanResize("a"); !h || !v {
+		t.Fatalf("nested pane a: got (%v, %v), want (true, true)", h, v)
+	}
+	if h, v := nested.CanResize("d"); !h || v {
+		t.Fatalf("nested pane d: got (%v, %v), want (true, false)", h, v)
+	}
+
+	fixed := tabOf(row("", 1, pxBlk("a", 200), blk("b", 1)))
+	if h, v := fixed.CanResize("b"); h || v {
+		t.Fatalf("fixed sibling: got (%v, %v), want (false, false)", h, v)
+	}
+}
+
+func TestResize(t *testing.T) {
+	// Horizontal first child: Right grows, Left shrinks.
+	tab := tabOf(row("", 1, blk("a", 0.5), blk("b", 0.5)))
+	if !tab.Resize("a", Right, 0.1) {
+		t.Fatal("expected Resize Right to succeed")
+	}
+	check(t, tab, "RT(a:0.6 b:0.4)")
+	if !tab.Resize("a", Left, 0.1) {
+		t.Fatal("expected Resize Left to succeed")
+	}
+	check(t, tab, "RT(a:0.5 b:0.5)")
+
+	// Horizontal last child: Left grows it (moves left border left), Right shrinks it.
+	if !tab.Resize("b", Left, 0.1) {
+		t.Fatal("expected Resize Left on last child to succeed")
+	}
+	check(t, tab, "RT(a:0.4 b:0.6)")
+	if !tab.Resize("b", Right, 0.1) {
+		t.Fatal("expected Resize Right on last child to succeed")
+	}
+	check(t, tab, "RT(a:0.5 b:0.5)")
+
+	// Wrong axis is a no-op.
+	if tab.Resize("a", Down, 0.1) || tab.Resize("a", Up, 0.1) {
+		t.Fatal("expected vertical resize in row-only tab to return false")
+	}
+
+	// Nested: vertical resize affects column, horizontal walks up to row.
+	nested := tabOf(row("", 1, col("c", 0.5, blk("a", 0.5), blk("b", 0.5)), blk("d", 0.5)))
+	if !nested.Resize("a", Down, 0.1) {
+		t.Fatal("expected nested Down to succeed")
+	}
+	check(t, nested, "RT(Cc:0.5(a:0.6 b:0.4) d:0.5)")
+	if !nested.Resize("a", Right, 0.1) {
+		t.Fatal("expected nested Right to walk up to row")
+	}
+	check(t, nested, "RT(Cc:0.6(a:0.6 b:0.4) d:0.4)")
+
+	// Respects 6% floor.
+	small := tabOf(row("", 1, blk("a", 0.9), blk("b", 0.1)))
+	if !small.Resize("a", Right, 0.2) {
+		t.Fatal("expected Resize to clamp at floor")
+	}
+	check(t, small, "RT(a:0.94 b:0.06)")
+	if small.Resize("a", Right, 0.1) {
+		t.Fatal("expected Resize at floor to return false")
+	}
+}

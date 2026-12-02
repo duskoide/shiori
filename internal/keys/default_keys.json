@@ -39,6 +39,7 @@
     "s": "pane.split:down",
     "x": "pane.close",
     "z": "pane.zoom",
+    "r": "pane.resize_mode",
     "w": "tab.close",
     ",": "tab.rename",
     "b": "layout.toggle:sidebar",

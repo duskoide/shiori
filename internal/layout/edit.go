@@ -298,6 +298,129 @@ func (t *Tab) Swap(paneID string, dir Direction) bool {
 	return true
 }
 
+func isFixedPx(n *Node) bool {
+	return n.Size != nil && (n.Size.Weight == nil || *n.Size.Weight <= 0) && n.Size.Px != nil && *n.Size.Px > 0
+}
+
+func effectiveWeight(n *Node) float64 {
+	if isFixedPx(n) {
+		return 0
+	}
+	if n.Size != nil && n.Size.Weight != nil && *n.Size.Weight > 0 {
+		return *n.Size.Weight
+	}
+	return 1
+}
+
+func setNodeWeight(n *Node, w float64) {
+	if n.Size == nil {
+		n.Size = &Size{}
+	}
+	n.Size.Weight = &w
+}
+
+func (t *Tab) findPath(id string) []*Node {
+	var path []*Node
+	var walk func(n *Node) bool
+	walk = func(n *Node) bool {
+		path = append(path, n)
+		if n.ID == id {
+			return true
+		}
+		for _, c := range n.Children {
+			if walk(c) {
+				return true
+			}
+		}
+		path = path[:len(path)-1]
+		return false
+	}
+	if t.Root != nil && walk(t.Root) {
+		return path
+	}
+	return nil
+}
+
+func resizePair(parent, cur *Node) (before, after *Node, ok bool) {
+	if len(parent.Children) < 2 {
+		return nil, nil, false
+	}
+	i := indexOf(parent, cur)
+	if i < 0 {
+		return nil, nil, false
+	}
+	if i < len(parent.Children)-1 {
+		before, after = cur, parent.Children[i+1]
+	} else {
+		before, after = parent.Children[i-1], cur
+	}
+	if isFixedPx(before) || isFixedPx(after) {
+		return nil, nil, false
+	}
+	return before, after, true
+}
+
+func (t *Tab) findResizeTarget(paneID, containerType string) (parent, before, after *Node, ok bool) {
+	path := t.findPath(paneID)
+	for k := len(path) - 1; k >= 1; k-- {
+		cur, p := path[k], path[k-1]
+		if p.Type == containerType {
+			if b, a, ok := resizePair(p, cur); ok {
+				return p, b, a, true
+			}
+		}
+	}
+	return nil, nil, nil, false
+}
+
+// CanResize reports whether paneID can be resized horizontally and/or vertically.
+func (t *Tab) CanResize(paneID string) (horizontal, vertical bool) {
+	if t == nil {
+		return false, false
+	}
+	_, _, _, horizontal = t.findResizeTarget(paneID, TypeRow)
+	_, _, _, vertical = t.findResizeTarget(paneID, TypeColumn)
+	return horizontal, vertical
+}
+
+// Resize adjusts the split divider for paneID along dir by step (fraction of
+// the container's total weight, defaulting to 0.05 when <= 0). It walks up from
+// paneID to the nearest matching row/column container with a movable sibling
+// pair, and moves the divider in dir (Right/Down grows before and shrinks
+// after; Left/Up does the reverse), respecting a 6% minimum share.
+func (t *Tab) Resize(paneID string, dir Direction, step float64) bool {
+	if t == nil {
+		return false
+	}
+	if step <= 0 {
+		step = 0.05
+	}
+	parent, before, after, ok := t.findResizeTarget(paneID, dir.containerType())
+	if !ok {
+		return false
+	}
+	var total float64
+	for _, ch := range parent.Children {
+		total += effectiveWeight(ch)
+	}
+	if total <= 0 {
+		return false
+	}
+	dw := step * total
+	if !dir.after() {
+		dw = -dw
+	}
+	wb, wa := effectiveWeight(before), effectiveWeight(after)
+	floor := math.Min(total*0.06, (wb+wa)*0.25)
+	dw = math.Min(math.Max(dw, floor-wb), wa-floor)
+	if math.Abs(dw) < eps {
+		return false
+	}
+	setNodeWeight(before, wb+dw)
+	setNodeWeight(after, wa-dw)
+	return true
+}
+
 // Rect is a rectangle in the unit square.
 type Rect struct{ X, Y, W, H float64 }
 
