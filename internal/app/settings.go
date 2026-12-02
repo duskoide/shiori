@@ -343,6 +343,8 @@ func (a *App) actionTitle(section, spec string) string {
 		return "Focus the pane " + directionWords[act.Arg]
 	case "pane.swap":
 		return "Swap with the pane " + directionWords[act.Arg]
+	case "pane.resize":
+		return "Resize pane " + directionWords[act.Arg]
 	case "layout.toggle":
 		return "Toggle the sidebar"
 	case "mod.open":

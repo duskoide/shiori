@@ -147,6 +147,8 @@ type App struct {
 	cfg        Settings
 	// prefix is command mode while it lasts, nil otherwise. Main thread only.
 	prefix *prefixMode
+	// resize is pane resize mode while it lasts, nil otherwise. Main thread only.
+	resize *resizeMode
 	k      *colors
 }
 

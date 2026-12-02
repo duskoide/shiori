@@ -171,7 +171,7 @@ func (a *App) statusBar(c *ui.Context, k *colors) {
 	ui.Row(c).Height(statusHeight).Padding(0, 12).Gap(14).AlignItems(ui.Center).Shrink(0).
 		Background(k.chrome).BorderWidth(1, 0, 0, 0).BorderColor(k.border).Children(func() {
 		a.modeChip(c, k)
-		if a.prefixPending() {
+		if a.prefixPending() || a.resizing() {
 			return // the mode's hint has the bar
 		}
 		a.statusMachine(c, k)

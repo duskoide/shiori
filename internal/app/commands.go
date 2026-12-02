@@ -111,6 +111,8 @@ func init() {
 		{Name: "pane.focus", Title: "Focus pane", Args: []argDef{arg("pane"), arg("terminal")}, hidden: true, run: (*App).cmdPaneFocus},
 		{Name: "pane.go", Title: "Go to pane", Args: []argDef{required("direction")}, hidden: true, run: (*App).cmdPaneGo},
 		{Name: "pane.swap", Title: "Swap pane", Args: []argDef{required("direction")}, hidden: true, run: (*App).cmdPaneSwap},
+		{Name: "pane.resize", Title: "Resize pane", Args: []argDef{required("direction")}, hidden: true, run: (*App).cmdPaneResize},
+		{Name: "pane.resize_mode", Title: "Resize mode", About: "Enter pane resize mode", run: func(a *App, _ args) (any, error) { a.startResize(); return nil, nil }},
 		{Name: "agent.focus", Title: "Focus agent", Args: []argDef{required("terminal")}, hidden: true, run: (*App).cmdAgentFocus},
 		{Name: "agent.next", Title: "Next agent", run: func(a *App, _ args) (any, error) { return nil, a.cycleAgent(1) }},
 		{Name: "agent.prev", Title: "Previous agent", run: func(a *App, _ args) (any, error) { return nil, a.cycleAgent(-1) }},
@@ -1025,6 +1027,24 @@ func (a *App) cmdPaneSwap(v args) (any, error) {
 	}
 	if t.Swap(p.ID, dir) {
 		a.focusReq = p.ID
+		a.changed()
+	}
+	return nil, nil
+}
+
+func (a *App) cmdPaneResize(v args) (any, error) {
+	dir, ok := direction(v.str("direction"))
+	if !ok {
+		return nil, fmt.Errorf("direction is left, right, up or down")
+	}
+	_, t, p, err := a.paneArg(args{})
+	if err != nil {
+		return nil, err
+	}
+	if a.zoomed[t.ID] != "" {
+		return nil, nil
+	}
+	if t.Resize(p.ID, dir, resizeStep) {
 		a.changed()
 	}
 	return nil, nil

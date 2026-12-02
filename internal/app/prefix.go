@@ -193,6 +193,10 @@ func (a *App) sendChord(c keys.Chord) {
 // modeChip is the status bar's mode, as vim's: NORMAL, or COMMAND while
 // the window waits for the key after the prefix key.
 func (a *App) modeChip(c *ui.Context, k *colors) {
+	if a.resize != nil {
+		a.resizeChip(c, k)
+		return
+	}
 	leader := ""
 	if l := a.keymap.PrefixChords(); len(l) > 0 {
 		leader = l[0].String()

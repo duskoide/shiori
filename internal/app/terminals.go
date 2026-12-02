@@ -195,9 +195,9 @@ func (a *App) termFont() terminal.Font {
 // terminalKey takes the keys of the "terminal" section of keys.json that
 // type text (send:…), before the terminal encodes them.
 func (a *App) terminalKey(pt *paneTerm, mods ui.Modifiers, key ui.Key) bool {
-	if a.prefixPending() {
-		// The key after the prefix key is the window's; one it did not
-		// take (a modifier on its way) is not the program's either.
+	if a.prefixPending() || a.resizing() {
+		// The key after the prefix key (or in resize mode) is the window's;
+		// one it did not take (a modifier on its way) is not the program's either.
 		return true
 	}
 	chord, ok := chordOf(mods, key)
@@ -335,6 +335,11 @@ func (a *App) shortcutAllowed(cmd string) bool {
 func (a *App) shortcuts(c *ui.Context) {
 	if a.prompt != nil || a.confirm != nil || a.settings || a.palette.open {
 		a.prefix = nil // a dialog has the keys now
+		a.resize = nil
+		return
+	}
+	if a.resizing() {
+		a.resizeShortcuts(c)
 		return
 	}
 	if a.prefixPending() {
